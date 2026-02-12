@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Time Pass - Friend</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --wa-green: #075E54; --wa-light: #25D366; --bg: #ECE5DD; }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); overflow-x: hidden; }
+        
+        /* App Branding/Logo */
+        .logo-box { padding: 20px; text-align: center; color: var(--wa-green); }
+        .logo-circle { width: 80px; height: 80px; background: var(--wa-green); border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center; color: white; font-size: 30px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+
+        /* General UI */
+        .header { background: var(--wa-green); color: white; padding: 15px; position: sticky; top: 0; z-index: 1000; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .wallet-card { background: white; margin: 10px; padding: 15px; border-radius: 12px; text-align: center; border-left: 5px solid var(--wa-light); }
+        .btn-main { background: var(--wa-green); color: white; border: none; padding: 12px 25px; border-radius: 25px; font-weight: bold; cursor: pointer; width: 80%; }
+        
+        /* Chat & User List */
+        .user-item { background: white; margin: 8px 12px; padding: 12px; border-radius: 10px; display: flex; align-items: center; transition: 0.3s; cursor: pointer; }
+        .user-item:active { transform: scale(0.98); }
+        .status-dot { width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; border: 2px solid white; }
+        .online { background: #4cd964; } .offline { background: #ff3b30; }
+
+        /* Call Screen */
+        #call-screen { position: fixed; inset: 0; background: linear-gradient(to bottom, #075E54, #128C7E); color: white; z-index: 5000; display: none; flex-direction: column; align-items: center; justify-content: space-around; padding: 50px 0; }
+        .caller-info h2 { margin: 10px 0; font-size: 28px; }
+        .call-actions { display: flex; gap: 40px; }
+        .action-btn { width: 70px; height: 70px; border-radius: 50%; border: none; color: white; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        /* Admin Layout */
+        #admin-view { background: #f4f4f4; min-height: 100vh; display: none; padding: 20px; }
+        .admin-card { background: white; padding: 15px; margin-bottom: 10px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        .hidden { display: none !important; }
+        input, select { width: 85%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; outline: none; }
+    </style>
+</head>
+<body>
+
+<div id="pwa-install" onclick="triggerInstall()" style="display:none; background: var(--wa-light); color: white; text-align: center; padding: 10px; position: fixed; bottom: 0; width: 100%; z-index: 9999; cursor: pointer;">
+    📲 Time Pass অ্যাপ ইনস্টল করতে এখানে ক্লিক করুন
+</div>
+
+<div id="screen-login" class="screen">
+    <div class="logo-box">
+        <div class="logo-circle">⏳</div>
+        <h2>Time Pass</h2>
+        <p>সবার সাথে কথা বলুন রিয়েল-টাইম</p>
+    </div>
+    <div style="text-align: center;">
+        <input type="text" id="in-name" placeholder="আপনার সুন্দর নাম">
+        <select id="in-gender">
+            <option value="male">আমি একজন ছেলে</option>
+            <option value="female">আমি একজন মেয়ে</option>
+        </select>
+        <button class="btn-main" onclick="startSystem()">অ্যাপে প্রবেশ করুন</button>
+        <p onclick="adminAuth()" style="margin-top:20px; color:#999; font-size:12px; cursor:pointer;">Admin Login</p>
+    </div>
+</div>
+
+<div id="screen-app" class="screen hidden">
+    <div class="header">
+        <span>Time Pass</span>
+        <div id="top-icons">💬 🔔</div>
+    </div>
+
+    <div class="wallet-card">
+        <div style="font-size: 14px; color: #666;">বর্তমান ব্যালেন্স</div>
+        <div style="font-size: 24px; font-weight: bold; color: var(--wa-green);">৳ <span id="user-bal">0.00</span></div>
+        <div id="action-buttons" style="margin-top:10px;">
+            </div>
+    </div>
+
+    <div id="user-list-title" style="padding: 10px 15px; font-weight: bold; color: #555;">অনলাইন মেম্বারস</div>
+    <div id="main-user-list"></div>
+</div>
+
+<div id="call-screen">
+    <div class="caller-info" style="text-align: center;">
+        <div class="logo-circle" style="width:120px; height:120px; font-size:50px;">👤</div>
+        <h2 id="remote-user-name">User Name</h2>
+        <div id="call-timer">Calling...</div>
+    </div>
+    <div class="call-actions">
+        <button id="btn-accept" class="action-btn" style="background: #25D366;" onclick="acceptCall()">📞</button>
+        <button class="action-btn" style="background: #ff3b30;" onclick="endCall()">✖</button>
+    </div>
+</div>
+
+<div id="admin-view">
+    <h2 style="color: var(--wa-green);">Admin Panel</h2>
+    <div id="admin-data-list"></div>
+    <button class="btn-main" onclick="location.reload()" style="background:#555; margin-top:20px;">লগ আউট</button>
+</div>
+
+<script>
+    // আপনার ফায়ারবেস কনফিগারেশন (বসান আছে)
+    const firebaseConfig = {
+        apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+        authDomain: "sasta-bazaar-5a1f6.firebaseapp.com",
+        databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+        projectId: "sasta-bazaar-5a1f6",
+        storageBucket: "sasta-bazaar-5a1f6.firebasestorage.app",
+        messagingSenderId: "109171472455",
+        appId: "1:109171472455:web:e1a20952f4bcb56e0a5962"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let myId, myData, callRef, timerInt, deferredPrompt;
+
+    // PWA Logic
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault(); deferredPrompt = e;
+        document.getElementById('pwa-install').style.display = 'block';
+    });
+    function triggerInstall() {
+        if(deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(() => document.getElementById('pwa-install').style.display = 'none');
+        }
+    }
+
+    // রেজিস্ট্রেশন
+    function startSystem() {
+        const name = document.getElementById("in-name").value.trim();
+        const gender = document.getElementById("in-gender").value;
+        if(!name) return alert("নাম দিন");
+
+        myId = name.toLowerCase().replace(/ /g, "_") + "_" + Math.floor(Math.random()*999);
+        myData = { name, gender, wallet: 0, status: "online", active: (gender === 'male') };
+        
+        db.ref('users/' + myId).set(myData).then(() => {
+            document.getElementById("screen-login").classList.add("hidden");
+            document.getElementById("screen-app").classList.remove("hidden");
+            initApp();
+        });
+    }
+
+    function initApp() {
+        // ব্যালেন্স ও স্ট্যাটাস আপডেট
+        db.ref('users/' + myId).on('value', s => {
+            myData = s.val();
+            document.getElementById("user-bal").innerText = (myData.wallet || 0).toFixed(2);
+            setupButtons();
+        });
+
+        db.ref('users/' + myId + '/status').set("online");
+        db.ref('users/' + myId + '/status').onDisconnect().set("offline");
+
+        // ইনকামিং কল লিসেনার
+        db.ref('calls/' + myId).on('value', s => {
+            const call = s.val();
+            if(call && call.status === 'ringing') {
+                document.getElementById("call-screen").style.display = 'flex';
+                document.getElementById("remote-user-name").innerText = call.fromName;
+                document.getElementById("btn-accept").style.display = (call.from === myId) ? 'none' : 'flex';
+                if(call.from !== myId) playRingtone();
+            } else if(!call) {
+                document.getElementById("call-screen").style.display = 'none';
+                clearInterval(timerInt);
+            }
+        });
+
+        loadList();
+    }
+
+    function setupButtons() {
+        const btnArea = document.getElementById("action-buttons");
+        if(myData.gender === 'male') {
+            btnArea.innerHTML = `<button onclick="showRecharge()" style="background:var(--wa-light); color:white; border:none; padding:8px 15px; border-radius:15px;">রিচার্জ করুন</button>`;
+        } else {
+            btnArea.innerHTML = `<button onclick="showWithdraw()" style="background:#f39c12; color:white; border:none; padding:8px 15px; border-radius:15px;">টাকা তুলুন</button>`;
+        }
+    }
+
+    function loadList() {
+        db.ref('users').on('value', s => {
+            const list = document.getElementById("main-user-list");
+            list.innerHTML = "";
+            const users = s.val();
+            for(let id in users) {
+                if(id === myId) continue;
+                // ছেলেরা শুধু মেয়েদের দেখবে
+                if(myData.gender === 'male' && users[id].gender === 'female' && users[id].active) {
+                    renderUser(users[id], id, true);
+                } else if(myData.gender === 'female' && users[id].gender === 'male') {
+                    renderUser(users[id], id, false);
+                }
+            }
+        });
+    }
+
+    function renderUser(u, id, showCall) {
+        const list = document.getElementById("main-user-list");
+        const status = u.status === 'online' ? 'online' : 'offline';
+        list.innerHTML += `<div class="user-item" onclick="openChat('${id}')">
+            <div class="status-dot ${status}"></div>
+            <div style="flex:1"><b>${u.name}</b><br><small style="color:#999">${u.gender}</small></div>
+            ${showCall ? `<button onclick="makeCall('${id}', '${u.name}')" style="background:none; border:none; font-size:20px;">📞</button>` : ''}
+        </div>`;
+    }
+
+    // কল লজিক
+    function makeCall(tid, tname) {
+        if(myData.wallet < 2) return alert("ব্যালেন্স নেই!");
+        db.ref('calls/' + tid).set({ from: myId, fromName: myData.name, status: 'ringing' });
+    }
+
+    function acceptCall() {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(() => {
+            db.ref('calls/' + myId).update({ status: 'connected' });
+            startTimer();
+        });
+    }
+
+    function startTimer() {
+        let sec = 0;
+        timerInt = setInterval(() => {
+            sec++;
+            document.getElementById("call-timer").innerText = Math.floor(sec/60) + ":" + (sec%60);
+            if(sec % 60 === 0) { // টাকা লেনদেন
+                if(myData.gender === 'male') db.ref('users/'+myId+'/wallet').set(myData.wallet - 2);
+                else db.ref('users/'+myId+'/wallet').set(myData.wallet + 0.5);
+            }
+        }, 1000);
+    }
+
+    function endCall() {
+        db.ref('calls').child(myId).remove();
+        location.reload();
+    }
+
+    // এডমিন ফাংশন
+    function adminAuth() {
+        if(prompt("পাসওয়ার্ড:") === "787648255") {
+            document.getElementById("screen-login").classList.add("hidden");
+            document.getElementById("admin-view").style.display = 'block';
+            db.ref('users').on('value', s => {
+                const list = document.getElementById("admin-data-list");
+                list.innerHTML = "";
+                const u = s.val();
+                for(let id in u) {
+                    list.innerHTML += `<div class="admin-card">
+                        <b>${u[id].name}</b> (${u[id].gender})<br>
+                        Bal: <input type="number" id="adm-bal-${id}" value="${u[id].wallet}" style="width:60px;">
+                        <button onclick="db.ref('users/${id}').update({wallet: parseFloat(document.getElementById('adm-bal-${id}').value)})">Update</button>
+                        <button onclick="db.ref('users/${id}').update({active: !${u[id].active}})">${u[id].active?'Deactivate':'Activate'}</button>
+                        <button onclick="makeCall('${id}', 'Admin')" style="background:green; color:white;">Verify Call</button>
+                    </div>`;
+                }
+            });
+        }
+    }
+
+    function showRecharge() { alert("QR কোড পেমেন্ট করুন এবং অ্যাডমিনকে স্ক্রিনশট দিন।"); }
+    function showWithdraw() { alert("আপনার UPI অ্যাডমিনকে চ্যাটে পাঠান।"); }
+    function playRingtone() { /* রিংটোন প্লে লজিক */ }
+</script>
+
+</body>
+</html>
